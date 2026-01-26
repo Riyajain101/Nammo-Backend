@@ -35,9 +35,12 @@ public class Product {
     private String description;
 
    private boolean isActive=true;
-   private boolean isLeadFree=false;
-   private boolean isHasVariant=false;
-   private boolean isHasProduct=false;
+
+    private boolean isLeadFree=false;
+
+    private boolean isHasVariant=false;
+
+    private boolean isHasProduct=false;
 
    @Enumerated(EnumType.STRING)
    @Column(name="product_Status")
@@ -67,6 +70,7 @@ public class Product {
     @JsonManagedReference
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL)
     private List<ProductImages> images;
+
 
     @JsonManagedReference
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL)

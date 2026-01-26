@@ -19,17 +19,19 @@ import com.threeD.three.repo.ProductRepo;
 import com.threeD.three.repo.ProductSpecificationRepo;
 import com.threeD.three.service.ProductService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ProductServiceImpl implements ProductService {
@@ -39,9 +41,7 @@ public class ProductServiceImpl implements ProductService {
     private final ProductSpecificationRepo specificationRepo;
     private final ProductImagesRepo imageRepo;
 
-    @Transactional
-
-    public void createProduct(ProductRequestDto dto) throws JsonProcessingException {
+    public void addProduct(ProductRequestDto dto) throws JsonProcessingException {
         if (dto == null) {
             throw new ThreeDException("Product data must not be null");
         }
@@ -77,30 +77,34 @@ public class ProductServiceImpl implements ProductService {
                 .build();
 
         if (dto.getSpecifications() != null) {
-            List<ProductSpecifications> specifications = dto.getSpecifications().stream()
-                    .map(specDto -> ProductSpecifications.builder()
-                            .label(specDto.getLabel())
-                            .value(specDto.getValue())
-                            .product(product)
-                            .build())
-                    .collect(Collectors.toList());
+
+            List<ProductSpecifications> specifications = new ArrayList<>(
+                    dto.getSpecifications().stream()
+                            .map(specDto -> ProductSpecifications.builder()
+                                    .label(specDto.getLabel())
+                                    .value(specDto.getValue())
+                                    .product(product)
+                                    .build())
+                            .toList());
             product.setSpecifications(specifications);
+
         }
 
-        if (dto.getImages() != null) {
-            List<ProductImages> images = dto.getImages().stream()
+
+            if (dto.getImages() != null) {
+            List<ProductImages> images = new ArrayList<>(dto.getImages().stream()
                     .map(imgDto -> ProductImages.builder()
                             .imageData(Base64.getDecoder().decode(imgDto.getImageData()))
                             .label(imgDto.getLabel())
                             .type(imgDto.getType())
                             .product(product)
                             .build())
-                    .collect(Collectors.toList());
+                    .toList());
             product.setImages(images);
         }
 
         if (dto.getAnimations() != null) {
-            List<ProductAnimations> animations = dto.getAnimations().stream()
+            List<ProductAnimations> animations = new ArrayList<>( dto.getAnimations().stream()
                     .map(animDto -> {
                         if (animDto.getUploadedAt().isAfter(LocalDate.now())) {
                             throw new ThreeDException("Uploaded date must not be in the future for animation");
@@ -111,7 +115,7 @@ public class ProductServiceImpl implements ProductService {
                                 .uploadedAt(animDto.getUploadedAt())
                                 .product(product)
                                 .build();
-                    }).collect(Collectors.toList());
+                    }).toList());
             product.setAnimations(animations);
         }
 
@@ -163,7 +167,7 @@ public class ProductServiceImpl implements ProductService {
         product.setUpdatedAt(LocalDate.now());
         productRepo.save(product);
     }
-
+@Transactional
     @Override
     public void CreateProduct(String productDataJson, String specificationsJson,
                                         String imagesMetaDataJson, List<MultipartFile> imageFiles) {
@@ -173,7 +177,7 @@ public class ProductServiceImpl implements ProductService {
         mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         if (imageFiles != null) {
             for (MultipartFile file : imageFiles) {
-                System.out.println("Received File: " + file.getOriginalFilename() + " | Size: " + file.getSize());
+                log.info("Received File: {} | Size: {}", file.getOriginalFilename(), file.getSize());
             }
         }
 
@@ -186,7 +190,7 @@ public class ProductServiceImpl implements ProductService {
             productRequestDto.setSpecifications(specificationDtoList);
             productRequestDto.setImages(combinedImageDtoList);
 
-            createProduct(productRequestDto);
+            addProduct(productRequestDto);
 
         } catch (IOException e) {
             throw new ThreeDException("Failed to process input data: " + e.getMessage());
@@ -212,14 +216,15 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public void deleteProduct(Long id) {
-        Product product = (Product) productRepo.findByIdAndIsDeletedFalse(id)
+        Product product =  productRepo.findByIdAndIsDeletedFalse(id)
                 .orElseThrow(() -> new ThreeDException("Product not found or already deleted"));
         product.setDeleted(true);
         productRepo.save(product);
     }
     @Override
+
     public List<ProductResponseDto> getAllProducts() {
-        return productRepo.findByIsDeletedFalseAndIsActiveTrue().stream()
+        return new ArrayList<>(productRepo.findByIsDeletedFalseAndIsActiveTrue().stream()
                 .map(product -> ProductResponseDto.builder()
                         .id(product.getId().toString())
                         .productName(product.getProductName())
@@ -229,16 +234,15 @@ public class ProductServiceImpl implements ProductService {
                         .isActive(product.isActive())
                         .status(product.getStatus())
                         .build())
-                .collect(Collectors.toList());
+                .toList());
     }
     public ProductDto convertToResponse(Product product) {
-        Map<String, Object> extraDetailsMap = null;
 
         try {
             ObjectMapper objectMapper = new ObjectMapper();
 
             if (product.getExtraDetails() != null) {
-                extraDetailsMap = objectMapper.readValue(
+                 objectMapper.readValue(
                         product.getExtraDetails(),
                         new TypeReference<Map<String, Object>>() {}
                 );

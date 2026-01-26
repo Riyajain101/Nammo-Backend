@@ -2,7 +2,6 @@ package com.threeD.three.dto;
 
 
 import com.threeD.three.enums.CaliberType;
-import com.threeD.three.enums.ProductStatus;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
